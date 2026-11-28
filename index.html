@@ -3,24 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LINE Pay 收款</title>
+<title>分享給好友</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
   body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:#f4f6f5;color:#222}
-  .wrap{max-width:480px;margin:0 auto;padding:20px}
-  img{width:100%;border-radius:14px;display:block}
-  .btn{display:block;width:100%;box-sizing:border-box;margin-top:14px;padding:16px;border:0;border-radius:40px;font-size:18px;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
-  .pay{background:#06C755;color:#fff}
-  .share{background:#fff;color:#06C755;border:2px solid #06C755}
-  #msg{margin-top:14px;text-align:center;font-size:14px;color:#666;min-height:20px}
+  .wrap{max-width:480px;margin:0 auto;padding:40px 20px;text-align:center}
+  #shareBtn{display:none;width:100%;padding:16px;border:0;border-radius:40px;background:#06C755;color:#fff;font-size:18px;font-weight:700}
+  #msg{margin-top:14px;font-size:15px;color:#666}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <img src="pay.png" alt="LINE Pay 收款">
-  <a class="btn pay" id="payBtn" href="#">立即付款</a>
-  <button class="btn share" id="shareBtn">分享給好友</button>
-  <div id="msg"></div>
+  <div id="msg">正在開啟分享…</div>
+  <button id="shareBtn">分享給好友</button>
 </div>
 <script>
 // ===== 只要改這兩行 =====
@@ -28,11 +23,12 @@ const LIFF_ID = "2012418564-H0LDxZYO";
 const PAY_URL = "https://qrcodepay.line.me/qr/payment/UG8rvZ5LI4k2xZ4l1U5ICgu%252F2NfmAYyaPsEcp6bGwaxUWo%252F0DM9s8VUrKjBk90Jw";
 // =======================
 
-const msg = t => document.getElementById("msg").textContent = t;
 const LIFF_URL = "https://liff.line.me/" + LIFF_ID;
 const IMG_URL = new URL("pay.png", location.href).href;
-document.getElementById("payBtn").href = PAY_URL;
+const msgEl = document.getElementById("msg");
+const btn = document.getElementById("shareBtn");
 
+// 分享出去的卡片：點圖片 → 付款頁；下方一個按鈕 → 分享給好友
 const card = {
   type: "flex",
   altText: "LINE Pay 收款｜點擊立即付款",
@@ -44,27 +40,42 @@ const card = {
       action: { type: "uri", uri: PAY_URL }
     },
     footer: {
-      type: "box", layout: "vertical", spacing: "sm",
+      type: "box", layout: "vertical",
       contents: [
         { type: "button", style: "primary", color: "#06C755",
-          action: { type: "uri", label: "立即付款", uri: PAY_URL } },
-        { type: "button", style: "secondary",
           action: { type: "uri", label: "分享給好友", uri: LIFF_URL } }
       ]
     }
   }
 };
 
+async function share() {
+  if (!liff.isApiAvailable("shareTargetPicker")) {
+    msgEl.textContent = "你的 LINE 版本不支援分享，請更新 LINE。";
+    return;
+  }
+  try {
+    const res = await liff.shareTargetPicker([card]);
+    if (res) {
+      msgEl.textContent = "已分享，謝謝！";
+      if (liff.isInClient()) liff.closeWindow();
+    } else {
+      msgEl.textContent = "已取消分享";
+      btn.style.display = "block";
+    }
+  } catch (e) {
+    // 有些裝置不允許自動開啟，改成按按鈕
+    msgEl.textContent = "";
+    btn.style.display = "block";
+  }
+}
+
+btn.onclick = share;
+
 liff.init({ liffId: LIFF_ID }).then(() => {
-  document.getElementById("shareBtn").onclick = async () => {
-    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
-    if (!liff.isApiAvailable("shareTargetPicker")) { msg("你的 LINE 版本不支援分享，請更新 LINE。"); return; }
-    try {
-      const res = await liff.shareTargetPicker([card]);
-      msg(res ? "已分享，謝謝！" : "已取消分享");
-    } catch (e) { msg("分享失敗：" + e.message); }
-  };
-}).catch(e => msg("初始化失敗：" + e.message));
+  if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+  share();
+}).catch(e => { msgEl.textContent = "初始化失敗：" + e.message; });
 </script>
 </body>
 </html>
